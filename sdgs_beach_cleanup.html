@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SDGs 不塑永續-淨灘</title>
+  <style>
+    :root{
+      --ui-bg:#ffffffd9;
+      --ui-text:#0b2b26;
+      --accent:#0aa;
+      --sand:#f7e5b5;
+      --sand2:#f3dca1;
+      --sea1:#8be0ff;
+      --sea2:#46b9f0;
+      --sky1:#bfe9ff;
+      --sky2:#eaf7ff;
+      --shadow:0 8px 24px rgba(0,0,0,.12);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans TC", Arial, "PingFang TC", "Microsoft JhengHei", sans-serif;}
+
+    /* 更好看的背景：天空、海、沙灘 + 動態海浪 */
+    body{overflow:hidden; background: linear-gradient(180deg, var(--sky2) 0%, var(--sky1) 40%, var(--sea2) 60%, var(--sea1) 72%, var(--sand) 73%, var(--sand2) 100%);}    
+    .wave{position:fixed;left:-20%;right:-20%;height:14vh;border-radius:50%;filter:blur(0.5px);opacity:.55;z-index:0; pointer-events:none;}
+    .wave.top{bottom:30vh;background: radial-gradient(100% 200% at 50% 0%, #fff 10%, rgba(255,255,255,0) 60%);} 
+    .wave.mid{bottom:26vh;background: radial-gradient(100% 200% at 50% 0%, #ffffffcc 10%, rgba(255,255,255,0) 60%);} 
+    .wave.bot{bottom:22vh;background: radial-gradient(100% 200% at 50% 0%, #ffffffaa 10%, rgba(255,255,255,0) 60%);} 
+    .wave{animation: swell 8s ease-in-out infinite}
+    @keyframes swell { 0%{transform:translateX(-2%) translateY(0)} 50%{transform:translateX(2%) translateY(6px)} 100%{transform:translateX(-2%) translateY(0)} }
+
+    .gulls{position:fixed; top:8vh; left:-10vw; font-size:24px; opacity:.7; z-index:0; animation: fly 18s linear infinite; pointer-events:none}
+    @keyframes fly{0%{transform:translateX(0)} 100%{transform:translateX(120vw)}}
+
+    /* 頁首 */
+    .hud{position:fixed;inset:16px 16px auto 16px;display:flex;align-items:center;justify-content:space-between;z-index:50}
+    .title{font-weight:900;font-size: clamp(20px, 3vw, 36px);letter-spacing:.5px;color:var(--ui-text);text-shadow:0 2px 0 #fff9}
+    .scoreboard{display:flex;gap:12px;align-items:center;background:var(--ui-bg);backdrop-filter: blur(6px);padding:10px 14px;border-radius:14px;box-shadow:var(--shadow);}
+    .scoreboard .stat{font-weight:700}
+    .badge{font-size:12px;padding:4px 8px;border-radius:999px;background:#00000010}
+    .warn{background:#ffe1e1}
+
+    /* 遊戲區域 */
+    #game{position:relative;width:100vw;height:100vh;overflow:hidden}
+    .trash{position:absolute;cursor:pointer;user-select:none;transition: transform .1s ease, opacity .2s ease; will-change: transform, opacity; z-index:10; line-height:1; text-shadow:0 1px 0 #ffffffcc, 0 0 6px rgba(0,0,0,.25);}    
+    .trash:hover{transform:scale(1.12) rotate(var(--rot));}
+    .trash.special{filter: drop-shadow(0 0 6px rgba(255,215,0,.9)); animation: pulse 1.2s ease-in-out infinite}
+    @keyframes pulse{0%{transform:scale(1) rotate(var(--rot))} 50%{transform:scale(1.1) rotate(var(--rot))} 100%{transform:scale(1) rotate(var(--rot))}}
+
+    .pop{position:absolute;transform:translate(-50%, -140%);background:#000; color:#fff; font-weight:800; font-size:12px; padding:4px 6px; border-radius:8px; opacity:0; pointer-events:none;}
+    .float{animation: pop 600ms ease forwards}
+    @keyframes pop{0%{opacity:0; transform:translate(-50%,-140%) scale(.7)} 25%{opacity:1} 100%{opacity:0; transform:translate(-50%,-220%) scale(1.1)}}
+
+    /* NPC（動物/亂丟人/救援） */
+    .npc{position:absolute;z-index:12;font-size:28px;transition: transform .6s linear; cursor:pointer;}
+    .helper{z-index:13}
+
+    /* 完成視窗 */
+    .overlay{position:fixed;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.35);backdrop-filter: blur(3px);z-index:100;}
+    .card{background:#fff;padding:28px 24px;border-radius:20px;max-width:520px;text-align:center;box-shadow:var(--shadow)}
+    .card h2{margin:0 0 10px;font-size:28px}
+    .card p{margin:6px 0 18px;color:#555}
+    .btn{appearance:none;border:0;border-radius:14px;padding:12px 18px;font-weight:800;background:linear-gradient(90deg, var(--sea2), var(--sea1)); color:#073b4c; box-shadow:0 6px 0 #0a668f; cursor:pointer}
+    .btn:active{transform:translateY(2px); box-shadow:0 4px 0 #0a668f}
+
+    /* 懸浮說明 */
+    .legend{position:fixed;right:16px;bottom:16px;background:var(--ui-bg);padding:10px 12px;border-radius:14px;box-shadow:var(--shadow);font-size:14px;}
+    .legend table{border-collapse:collapse}
+    .legend td{padding:2px 6px}
+
+    /* 測試面板 */
+    .test-panel{position:fixed;left:16px;bottom:16px;background:#fffbe6;border:1px solid #ffe58f;border-radius:12px;padding:8px 10px;font-size:12px;box-shadow:var(--shadow);max-width:60ch}
+    .test-panel b{color:#7c5c00}
+  </style>
+</head>
+<body>
+  <!-- 動態背景裝飾 -->
+  <div class="wave top"></div>
+  <div class="wave mid"></div>
+  <div class="wave bot"></div>
+  <div class="gulls">🕊️ 🕊️</div>
+
+  <div class="hud">
+    <div class="title">SDGs 不塑永續‑淨灘</div>
+    <div class="scoreboard">
+      <div class="stat">分數：<span id="score">0</span></div>
+      <div class="badge">關卡 <span id="level">1</span></div>
+      <div class="badge">剩餘：<span id="remaining">50</span></div>
+      <div class="badge warn" id="danger" style="display:none">有動物/路人出現！</div>
+      <div class="badge" id="helperBadge" style="display:none">救援中：<span id="helperTime">6</span>s</div>
+    </div>
+  </div>
+
+  <div id="game" aria-label="海灘清潔遊戲區"></div>
+
+  <div class="legend" aria-hidden="true">
+    <div style="font-weight:800;margin-bottom:6px">圖示與積分</div>
+    <table>
+      <tr><td>🧴 保特瓶</td><td>+8</td></tr>
+      <tr><td>🥤 飲料杯</td><td>+8</td></tr>
+      <tr><td>📦 紙類餐盒</td><td>+10</td></tr>
+      <tr><td>🛍️ 塑膠袋</td><td>+6</td></tr>
+      <tr><td>🧊 保麗龍</td><td>+12</td></tr>
+      <tr><td>🧃 其他漂流</td><td>+7</td></tr>
+      <tr><td>✨ 特殊垃圾（啟動救援 6s）</td><td>+0</td></tr>
+      <tr><td>🐦/🐢/🦀 動物（吃垃圾）</td><td>沒趕走：-5 分</td></tr>
+      <tr><td>🧍 亂丟的人</td><td>沒阻止：-8 分 + 新增垃圾</td></tr>
+    </table>
+  </div>
+
+  <template id="popTpl"><span class="pop"></span></template>
+
+  <script>
+    // ===== 相容性：ES5 語法 =====
+    var BASE_COUNT = 50;          // 初始垃圾數量
+    var Y_MIN = 0.52;             // 垃圾散佈：頁面高度 52% ~ 96%
+    var Y_MAX = 0.96;
+
+    var TYPES = [
+      {name:'保特瓶', icon:'🧴', score:8, size:1.0},
+      {name:'飲料杯', icon:'🥤', score:8, size:1.0},
+      {name:'紙類餐盒', icon:'📦', score:10, size:1.05},
+      {name:'塑膠袋', icon:'🛍️', score:6, size:1.0},
+      {name:'保麗龍', icon:'🧊', score:12, size:1.15},
+      {name:'其他漂流', icon:'🧃', score:7, size:0.95}
+    ];
+    var SPECIAL = {name:'特殊垃圾', icon:'✨', score:0, size:1.2};
+
+    var ANIMALS = ['🐦','🐢','🦀'];
+    var PEOPLE = ['🧍','🧍‍♀️'];
+
+    var gameEl = document.getElementById('game');
+    var scoreEl = document.getElementById('score');
+    var remainEl = document.getElementById('remaining');
+    var levelEl = document.getElementById('level');
+    var dangerBadge = document.getElementById('danger');
+    var helperBadge = document.getElementById('helperBadge');
+    var helperTimeEl = document.getElementById('helperTime');
+
+    var score = 0;
+    var remaining = 0;
+    var level = 1;
+    var helperTimer = null, helperTicker = null, helperLeft = 0;
+    var npcAnimalTimer = null, npcPeopleTimer = null;
+
+    function rand(min, max){ return Math.random() * (max - min) + min; }
+    function clamp(x, a, b){ return Math.max(a, Math.min(b, x)); }
+    function onTap(el, handler){
+      el.addEventListener('click', handler, false);
+      el.addEventListener('touchstart', function(e){ e.preventDefault(); handler(e); }, false);
+      el.style.cursor = 'pointer'; el.setAttribute('tabindex','0'); el.setAttribute('role','button');
+    }
+
+    function spawnTrash(count){
+      remaining = count; remainEl.textContent = remaining;
+      var vw = gameEl.clientWidth, vh = gameEl.clientHeight;
+
+      // 1 個特殊垃圾
+      var specialIndex = Math.floor(Math.random()*count);
+
+      for(var i=0;i<count;i++){
+        var t = (i===specialIndex) ? SPECIAL : TYPES[Math.floor(Math.random()*TYPES.length)];
+        var el = document.createElement('div');
+        el.className = 'trash' + (t===SPECIAL? ' special' : '');
+        el.setAttribute('aria-label', t===SPECIAL? '特殊垃圾，點擊啟動救援 6 秒' : (t.name + '，點擊可加 ' + t.score + ' 分'));
+        el.style.fontSize = (rand(20, 44) * t.size) + 'px';
+        var vwMin = 0.03*vw, vwMax = 0.97*vw;
+        el.style.left = (rand(vwMin, vwMax)) + 'px';
+        var y = rand(Y_MIN*vh, Y_MAX*vh);
+        el.style.top = y + 'px';
+        var rot = (rand(-40, 40)) + 'deg';
+        el.style.setProperty('--rot', rot);
+        el.style.transform = 'rotate(' + rot + ')';
+        el.textContent = t.icon;
+        el.dataset.score = t.score;
+        if(t===SPECIAL){ el.dataset.special = '1'; }
+
+        onTap(el, function(e){
+          var value = Number(e.currentTarget.dataset.score);
+          score = Math.max(0, score + value); scoreEl.textContent = score;
+          remaining--; remainEl.textContent = remaining;
+          var px = (e.pageX||e.touches&&e.touches[0].pageX||0), py = (e.pageY||e.touches&&e.touches[0].pageY||0);
+          burstScore(px, py, (value>=0?'+':'') + value);
+          var r = e.currentTarget.style.getPropertyValue('--rot');
+          e.currentTarget.style.opacity = '0';
+          e.currentTarget.style.transform = 'scale(.6) rotate(' + r + ')';
+          var wasSpecial = e.currentTarget.dataset.special === '1';
+          setTimeout(function(){ if(e.currentTarget && e.currentTarget.parentNode){ e.currentTarget.parentNode.removeChild(e.currentTarget); } }, 120);
+          if(remaining<=0){ setTimeout(function(){ winDialog(); }, 200); }
+          if(wasSpecial){ startHelper(6); }
+        });
+
+        gameEl.appendChild(el);
+      }
+    }
+
+    function burstScore(x,y,text){
+      var tpl = document.getElementById('popTpl');
+      var node = tpl.content.firstElementChild.cloneNode(true);
+      node.textContent = text;
+      node.style.left = x + 'px';
+      node.style.top = y + 'px';
+      node.classList.add('float');
+      document.body.appendChild(node);
+      setTimeout(function(){ if(node && node.parentNode){ node.parentNode.removeChild(node); } }, 620);
+    }
+
+    function addScore(v){ score = Math.max(0, score + v); scoreEl.textContent = score; }
+
+    function reset(levelUp){
+      if(levelUp === void 0){ levelUp = false; }
+      clearNPC(); stopHelper();
+      var nodes = gameEl.querySelectorAll('.trash, .npc');
+      for(var i=0;i<nodes.length;i++){ if(nodes[i] && nodes[i].parentNode){ nodes[i].parentNode.removeChild(nodes[i]); } }
+      if(levelUp){ level++; levelEl.textContent = level; }
+      if(level===1){ score = 0; scoreEl.textContent = 0; }
+      var count = BASE_COUNT + (level-1)*10; // 下一關多 10 個
+      spawnTrash(count);
+      scheduleNPCs();
+    }
+
+    // ===== 動物 & 亂丟人 =====
+    function scheduleNPCs(){
+      if(npcAnimalTimer){ clearTimeout(npcAnimalTimer); }
+      if(npcPeopleTimer){ clearTimeout(npcPeopleTimer); }
+      npcAnimalTimer = setTimeout(spawnAnimal, rand(4000, 8000));
+      npcPeopleTimer = setTimeout(spawnLitterer, rand(6000, 10000));
+    }
+    function clearNPC(){
+      if(npcAnimalTimer){ clearTimeout(npcAnimalTimer); npcAnimalTimer=null; }
+      if(npcPeopleTimer){ clearTimeout(npcPeopleTimer); npcPeopleTimer=null; }
+      dangerBadge.style.display='none';
+    }
+
+    function nearestTrash(){
+      var list = document.querySelectorAll('.trash');
+      if(!list.length){ return null; }
+      var cx = gameEl.clientWidth*0.5, cy = gameEl.clientHeight*0.55; // 從中間來
+      var best = null, bestD = 1e9;
+      for(var i=0;i<list.length;i++){
+        var r = list[i].getBoundingClientRect();
+        var dx = (r.left + r.width/2) - cx; var dy = (r.top + r.height/2) - cy;
+        var d = dx*dx + dy*dy;
+        if(d<bestD){ bestD=d; best=list[i]; }
+      }
+      return best;
+    }
+
+    function spawnAnimal(){
+      if(!document.querySelectorAll('.trash').length){ return; }
+      var a = document.createElement('div');
+      a.className = 'npc animal';
+      a.textContent = ANIMALS[Math.floor(Math.random()*ANIMALS.length)];
+      a.style.left = '-40px';
+      a.style.top = (gameEl.clientHeight*0.6 + rand(-40,60)) + 'px';
+      a.setAttribute('aria-label','動物，點擊可趕走（+1）');
+      gameEl.appendChild(a);
+      dangerBadge.style.display='inline-block';
+
+      var target = nearestTrash();
+      if(!target){ if(a.parentNode){a.parentNode.removeChild(a);} scheduleNPCs(); return; }
+      var tr = target.getBoundingClientRect();
+      setTimeout(function(){ a.style.transform = 'translate(' + (tr.left+tr.width/2) + 'px,' + (tr.top+tr.height/2) + 'px)'; }, 10);
+
+      var eatTimer = setTimeout(function(){
+        if(!document.body.contains(a)){ return; }
+        if(target && document.body.contains(target)){
+          removeTrashNode(target);
+          addScore(-5); burstScore(tr.left, tr.top, '-5');
+        }
+        if(a.parentNode){a.parentNode.removeChild(a);} dangerBadge.style.display='none'; scheduleNPCs();
+      }, 3000);
+
+      onTap(a, function(){
+        clearTimeout(eatTimer);
+        var ar = a.getBoundingClientRect(); addScore(1); burstScore(ar.left, ar.top, '+1');
+        if(a.parentNode){a.parentNode.removeChild(a);} dangerBadge.style.display='none'; scheduleNPCs();
+      });
+    }
+
+    function spawnLitterer(){
+      var p = document.createElement('div');
+      p.className = 'npc people';
+      p.textContent = PEOPLE[Math.floor(Math.random()*PEOPLE.length)];
+      p.style.right = '-40px';
+      p.style.top = (gameEl.clientHeight*0.45 + rand(-30,30)) + 'px';
+      p.style.left = (gameEl.clientWidth + 40) + 'px';
+      p.setAttribute('aria-label','路人，點擊可阻止亂丟（+2）');
+      gameEl.appendChild(p);
+      dangerBadge.style.display='inline-block';
+
+      var dropTimer = setTimeout(function(){
+        addScore(-8); var pr = p.getBoundingClientRect(); burstScore(pr.left, pr.top, '-8');
+        addNewTrash(3);
+        if(p.parentNode){p.parentNode.removeChild(p);} dangerBadge.style.display='none'; scheduleNPCs();
+      }, 3000);
+
+      onTap(p, function(){
+        clearTimeout(dropTimer);
+        var pr = p.getBoundingClientRect(); addScore(2); burstScore(pr.left, pr.top, '+2');
+        if(p.parentNode){p.parentNode.removeChild(p);} dangerBadge.style.display='none'; scheduleNPCs();
+      });
+    }
+
+    function addNewTrash(n){
+      var vw = gameEl.clientWidth, vh = gameEl.clientHeight;
+      for(var i=0;i<n;i++){
+        var t = TYPES[Math.floor(Math.random()*TYPES.length)];
+        var el = document.createElement('div');
+        el.className = 'trash';
+        el.style.fontSize = (rand(20, 44) * t.size) + 'px';
+        el.style.left = (rand(0.03*vw, 0.97*vw)) + 'px';
+        var y = rand(Y_MIN*vh, Y_MAX*vh); el.style.top = y + 'px';
+        var rot = (rand(-40, 40)) + 'deg'; el.style.setProperty('--rot', rot); el.style.transform = 'rotate(' + rot + ')';
+        el.textContent = t.icon; el.dataset.score = t.score;
+        el.setAttribute('aria-label', t.name + '，點擊可加 ' + t.score + ' 分');
+        onTap(el, function(e){
+          var value = Number(e.currentTarget.dataset.score);
+          addScore(value); remaining--; remainEl.textContent = remaining; 
+          var px = (e.pageX||e.touches&&e.touches[0].pageX||0), py = (e.pageY||e.touches&&e.touches[0].pageY||0);
+          burstScore(px, py, (value>=0?'+':'')+value);
+          var r = e.currentTarget.style.getPropertyValue('--rot');
+          e.currentTarget.style.opacity = '0'; e.currentTarget.style.transform = 'scale(.6) rotate(' + r + ')';
+          setTimeout(function(){ if(e.currentTarget && e.currentTarget.parentNode){ e.currentTarget.parentNode.removeChild(e.currentTarget); } if(remaining<=0){ setTimeout(function(){ winDialog(); },200);} },120);
+        });
+        gameEl.appendChild(el);
+        remaining++; remainEl.textContent = remaining;
+      }
+    }
+
+    function removeTrashNode(node){
+      if(!node){ return; }
+      if(node.parentNode){ node.parentNode.removeChild(node); }
+      remaining = Math.max(0, remaining - 1); remainEl.textContent = remaining;
+      if(remaining<=0){ setTimeout(function(){ winDialog(); }, 200); }
+    }
+
+    function startHelper(seconds){
+      stopHelper();
+      helperLeft = Math.max(1, Math.round(seconds));
+      helperBadge.style.display = 'inline-block'; helperTimeEl.textContent = helperLeft;
+      var helper = document.createElement('div'); helper.className='npc helper'; helper.textContent='👷';
+      helper.setAttribute('aria-label','救援中');
+      helper.style.left = (gameEl.clientWidth*0.5 - 14) + 'px'; helper.style.top = (gameEl.clientHeight*0.45) + 'px';
+      gameEl.appendChild(helper);
+
+      helperTimer = setInterval(function(){
+        helperLeft--; helperTimeEl.textContent = helperLeft;
+        if(helperLeft<=0){ stopHelper(); if(helper.parentNode){helper.parentNode.removeChild(helper);} return; }
+      }, 1000);
+
+      helperTicker = setInterval(function(){
+        var t = document.querySelector('.trash');
+        if(t){
+          var ev = document.createEvent('MouseEvents'); ev.initEvent('click', true, true); t.dispatchEvent(ev);
+        }
+      }, 300);
+    }
+    function stopHelper(){
+      if(helperTimer){ clearInterval(helperTimer); helperTimer=null; }
+      if(helperTicker){ clearInterval(helperTicker); helperTicker=null; }
+      helperBadge.style.display='none';
+    }
+
+    function winDialog(){
+      clearNPC(); stopHelper();
+      var overlay = document.createElement('div'); overlay.className = 'overlay';
+      var card = document.createElement('div'); card.className = 'card'; card.setAttribute('role','dialog'); card.setAttribute('aria-label','闖關完成');
+      var h2 = document.createElement('h2'); h2.textContent = '任務成功！';
+      var p1 = document.createElement('p'); p1.textContent = '你已撿起本關全部垃圾，太棒了！';
+      var p2 = document.createElement('p'); p2.style.fontWeight = '800';
+      var spanScore = document.createElement('span'); spanScore.style.color = 'var(--accent)'; spanScore.style.fontSize = '22px'; spanScore.textContent = String(score);
+      p2.appendChild(document.createTextNode('本關成績：')); p2.appendChild(spanScore); p2.appendChild(document.createTextNode(' 分'));
+      var btnWrap = document.createElement('div'); btnWrap.style.display='flex'; btnWrap.style.gap='10px'; btnWrap.style.justifyContent='center'; btnWrap.style.marginTop='10px';
+      var nextBtn = document.createElement('button'); nextBtn.className='btn'; nextBtn.id='nextBtn'; nextBtn.textContent='前往下一關';
+      var restartBtn = document.createElement('button'); restartBtn.className='btn'; restartBtn.id='restartBtn'; restartBtn.style.background='linear-gradient(90deg,#ffd166,#fcbf49)'; restartBtn.style.boxShadow='0 6px 0 #caa441'; restartBtn.textContent='重新開始';
+      btnWrap.appendChild(nextBtn); btnWrap.appendChild(restartBtn);
+      card.appendChild(h2); card.appendChild(p1); card.appendChild(p2); card.appendChild(btnWrap);
+      overlay.appendChild(card); document.body.appendChild(overlay);
+      nextBtn.addEventListener('click', function(){ if(overlay.parentNode){ overlay.parentNode.removeChild(overlay);} reset(true); });
+      restartBtn.addEventListener('click', function(){ if(overlay.parentNode){ overlay.parentNode.removeChild(overlay);} level=1; levelEl.textContent='1'; score=0; scoreEl.textContent='0'; if(window.requestAnimationFrame){ window.requestAnimationFrame(function(){ reset(false); }); } else { setTimeout(function(){ reset(false); },0); } });
+    }
+
+    // ===== 測試 =====
+    function runTests(){
+      var results = []; function ok(name, pass, detail){ results.push({name:name, pass:!!pass, detail:detail||''}); }
+      try { ok('game 容器存在', !!gameEl); } catch(e){ ok('game 容器存在', false, e.message); }
+      try { level = 1; reset(false); ok('生成 50 個垃圾', document.querySelectorAll('.trash').length === (BASE_COUNT + (level-1)*10), '實際：'+document.querySelectorAll('.trash').length); } catch(e){ ok('生成 50 個垃圾', false, e.message); }
+      try {
+        var beforeScore = Number(scoreEl.textContent); var beforeRemain = Number(remainEl.textContent);
+        var t = document.querySelector('.trash'); if(t){ var ev = document.createEvent('MouseEvents'); ev.initEvent('click', true, true); t.dispatchEvent(ev); }
+        var afterScore = Number(scoreEl.textContent); var afterRemain = Number(remainEl.textContent);
+        ok('點擊垃圾會加分且剩餘數-1', (afterScore>beforeScore) && (afterRemain === beforeRemain-1), 'score '+beforeScore+'->'+afterScore+'; remain '+beforeRemain+'->'+afterRemain);
+      } catch(e){ ok('點擊垃圾會加分且剩餘數-1', false, e.message); }
+      try {
+        spawnAnimal(); var a = document.querySelector('.npc.animal');
+        if(a){ var evA = document.createEvent('MouseEvents'); evA.initEvent('click', true, true); a.dispatchEvent(evA); ok('可點擊動物', true); }
+        else{ ok('可點擊動物', false, '未生成'); }
+      } catch(e){ ok('可點擊動物', false, e.message); }
+      try {
+        spawnLitterer(); var p = document.querySelector('.npc.people');
+        if(p){ var evP = document.createEvent('MouseEvents'); evP.initEvent('click', true, true); p.dispatchEvent(evP); ok('可點擊路人', true); }
+        else{ ok('可點擊路人', false, '未生成'); }
+      } catch(e){ ok('可點擊路人', false, e.message); }
+      try {
+        var sp = document.querySelector('.trash.special'); if(sp){ var evS = document.createEvent('MouseEvents'); evS.initEvent('click', true, true); sp.dispatchEvent(evS); ok('可點擊特殊垃圾', true); } else { ok('可點擊特殊垃圾', false, '未生成'); }
+      } catch(e){ ok('可點擊特殊垃圾', false, e.message); }
+
+      setTimeout(function(){ showTestPanel(results); }, 400);
+    }
+    function showTestPanel(results){
+      var panel = document.createElement('div'); panel.className='test-panel'; var html='<b>自動測試結果</b><br/>';
+      for(var i=0;i<results.length;i++){ var r=results[i]; html += (r.pass?'✅':'❌')+' '+r.name+(r.detail?(' — '+r.detail):'')+'<br/>'; }
+      panel.innerHTML = html; document.body.appendChild(panel);
+    }
+
+    // 初始化
+    if(window.requestAnimationFrame){ window.requestAnimationFrame(function(){ reset(false); }); } else { setTimeout(function(){ reset(false); }, 0); }
+    if(location.hash.indexOf('test')>-1){ setTimeout(runTests, 300); }
+  </script>
+</body>
+</html>
